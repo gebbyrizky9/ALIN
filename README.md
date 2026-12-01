@@ -71,6 +71,8 @@ Pasang perangkat lunak berikut sebelum mulai. Petunjuk untuk Windows, macOS, dan
 
 ## 3. Alur Kerja & Cara Menjalankan
 
+> **Cara cepat (Windows):** klik dua kali **`tools\run_game.cmd`**. Skrip itu otomatis membangun WASM bila kode `game_wasm/` berubah, menjalankan server SQLite, lalu membuka `http://127.0.0.1:3000`. Tekan `Ctrl+C` di jendelanya untuk mematikan server.
+
 ### Langkah 0: Klon Starter Kit dari GitHub
 
 ```bash
@@ -168,3 +170,17 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 2. **Berkas `server/game.db`** hasil pengujianmu sendiri di dalam paket pengumpulan (berisi minimal satu akun dengan nama atau NIM-mu, serta kolom baru hasil migrasi SQLite). *(Catatan: apabila kamu juga meng-commit ke Git pribadi, file `.db` ada di `.gitignore`, sehingga perlu ditambahkan eksplisit dengan `git add -f server/game.db`.)*
 3. **Penjelasan singkat (3-5 kalimat)** di bagian bawah `README.md` (dan pada Isian 5.1 di Jobsheet) mengenai **modifikasi vektor** yang kamu buat.
 4. **Berkas [`docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx`](docs/JOBSHEET_BAB3_VECTOR_VALLEY.docx)** yang telah diisi lengkap (potongan kode, tangkapan layar yang menunjukkan terminal, peramban, dan isi `game.db`, serta jawaban analisis).
+
+---
+
+## 8. Penjelasan Modifikasi Vektor
+
+Modifikasi yang saya pilih adalah **Opsi 1 - Wind Zone / Arus Sungai**. Saya menambahkan tile baru bernilai `3` pada `MAP` di `game_wasm/src/lib.rs`; saat pemain berada di atas tile tersebut, setiap frame kecepatannya ditambah dengan vektor dorongan konstan $\mathbf{w} = (0.5, 0.0)$. Operasi yang dipakai adalah penjumlahan vektor $\mathbf{v}_{\text{baru}} = \mathbf{v}_{\text{input}} + \mathbf{w}$, sehingga pemain akan terdorong ke kanan meskipun tidak menekan tombol arah. Zona angin digambar dengan warna hijau kebiruan agar mudah dibedakan dari rumput (tile 0), dinding (tile 1), dan lantai es (tile 2). Hasil pengujian menunjukkan pemain yang masuk ke zona angin langsung bergerak ke kanan dan tetap dapat melawan arus dengan menekan tombol kiri.
+
+---
+
+## 9. Aset Grafis (Bonus)
+
+Karakter pemain tidak lagi digambar sebagai kotak merah. Model sheet di `assets/player_model_sheet.jpg` dipotong otomatis menjadi atlas `assets/player_atlas.png` berisi **4 arah hadap × 2 frame jalan** berukuran **16×32 piksel**, lalu dipetakan ke palet 12 warna agar tetap tajam pada layar 240×160. Pipeline-nya membuang latar ungu, merata-ratakan warna hanya dari piksel karakter (bukan campuran latar), lalu membuat siluet biner: lubang kecil ditutup dan bintik noise dibuang sehingga rumput tidak menembus badan sprite. Skrip `tools/build_player_sprite.py` menghasilkan atlas tersebut sekaligus berkas RGBA mentah `game_wasm/src/player_sprite.bin` (8 frame 16×32, urut kiri ke kanan, stride 16 px) yang di-embed ke WebAssembly dengan `include_bytes!`. Di `game_wasm/src/lib.rs`, sprite digambar per piksel dengan transparansi, arah hadap mengikuti tombol terakhir, dan frame berganti setiap 8 _tick_ saat pemain bergerak (frame diam memakai pose pertama). Urutan frame pada atlas: `down-0, down-1, left-0, left-1, right-0, right-1, up-0, up-1`. Untuk mengubah grafis, buka `assets/player_atlas.png` di Aseprite (tiap frame 16×32), ekspor ulang sebagai PNG, lalu jalankan `python tools/build_player_sprite.py --from-atlas --src assets/player_atlas.png` dan `wasm-pack build --target web --out-dir ../public/pkg` dari folder `game_wasm/`. Jika menyunting model sheet besar, jalankan `python tools/build_player_sprite.py` tanpa `--from-atlas` agar dipotong ulang otomatis.
+
+Edit manual juga bisa memakai **LibreSprite** (gratis): jalankan `tools/open_player_atlas.cmd` untuk membuka atlas, sunting tiap frame 16×32, simpan (`Ctrl+S`), tutup LibreSprite, lalu klik dua kali `tools/apply_player_atlas.cmd`. Skrip itu memilih sumber terbaru secara otomatis: `assets/player_atlas.png` atau delapan berkas `assets/player_atlas1..8.png` (kalau kamu mengedit per frame), lalu membuat ulang `player_sprite.bin`, menyegarkan kembali kedelapan berkas frame, dan mem-build WASM. Catatan: plugin `aseprite-ai-artist` **tidak kompatibel dengan LibreSprite** karena plugin itu membutuhkan Aseprite 1.3+ (extension, WebSocket, dan `--script-param`), sedangkan LibreSprite memakai mesin skrip JavaScript dan tidak punya API extension tersebut.
